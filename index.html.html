@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CapibAlerta — Auditoria por IA</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f4f8; min-height: 100vh; }
+
+  .header {
+    background: #1D9E75;
+    color: #fff;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .header-logo {
+    width: 40px; height: 40px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; font-weight: 700; color: #fff;
+  }
+  .header-text h1 { font-size: 18px; font-weight: 700; }
+  .header-text p  { font-size: 12px; opacity: .85; }
+
+  .container { max-width: 480px; margin: 0 auto; padding: 16px; }
+
+  .card {
+    background: #fff;
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 16px;
+    border: 1px solid #e2e8f0;
+  }
+
+  .card-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .card-title .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #1D9E75;
+  }
+
+  /* API Key setup */
+  .api-row { display: flex; gap: 8px; }
+  .api-row input {
+    flex: 1;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+    font-family: monospace;
+    outline: none;
+    background: #f8fafc;
+  }
+  .api-row input:focus { border-color: #1D9E75; }
+  .btn-save {
+    background: #1D9E75;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-save:active { opacity: .85; }
+  .api-status {
+    font-size: 12px;
+    margin-top: 8px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    display: none;
+  }
+  .api-status.ok  { background: #dcfce7; color: #166534; display: block; }
+  .api-status.err { background: #fee2e2; color: #991b1b; display: block; }
+
+  /* Upload area */
+  .upload-area {
+    border: 2px dashed #94a3b8;
+    border-radius: 12px;
+    padding: 28px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .2s, background .2s;
+    background: #f8fafc;
+  }
+  .upload-area:hover { border-color: #1D9E75; background: #f0fdf4; }
+  .upload-area.has-image { border-style: solid; border-color: #1D9E75; padding: 8px; }
+  .upload-icon {
+    width: 48px; height: 48px;
+    background: #e2e8f0;
+    border-radius: 12px;
+    margin: 0 auto 10px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .upload-icon svg { width: 24px; height: 24px; stroke: #64748b; fill: none; }
+  .upload-text { font-size: 14px; color: #475569; font-weight: 500; }
+  .upload-sub  { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+  #preview-img {
+    width: 100%; border-radius: 8px;
+    display: none;
+    max-height: 260px;
+    object-fit: contain;
+    background: #000;
+  }
+
+  /* Buttons */
+  .btn-analyze {
+    width: 100%;
+    background: #1D9E75;
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 14px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: opacity .2s;
+  }
+  .btn-analyze:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-analyze:active:not(:disabled) { opacity: .85; }
+
+  /* Spinner */
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid rgba(255,255,255,.4);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    display: none;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Results */
+  .results-area { display: none; }
+
+  .param-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .param-card {
+    background: #f8fafc;
+    border-radius: 10px;
+    padding: 12px;
+    border: 1px solid #e2e8f0;
+    position: relative;
+  }
+  .param-card.alerta {
+    background: #fff7ed;
+    border-color: #fb923c;
+  }
+  .param-card.ok-conama {
+    background: #f0fdf4;
+    border-color: #86efac;
+  }
+  .param-label {
+    font-size: 11px;
+    color: #64748b;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    margin-bottom: 4px;
+  }
+  .param-valor {
+    font-size: 22px;
+    font-weight: 700;
+    color: #1e293b;
+  }
+  .param-unit {
+    font-size: 11px;
+    color: #94a3b8;
+    margin-left: 2px;
+  }
+  .param-conf {
+    font-size: 10px;
+    margin-top: 4px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    display: inline-block;
+  }
+  .conf-alta   { background: #dcfce7; color: #166534; }
+  .conf-media  { background: #fef9c3; color: #854d0e; }
+  .conf-baixa  { background: #fee2e2; color: #991b1b; }
+
+  .alert-badge {
+    position: absolute;
+    top: 8px; right: 8px;
+    background: #ea580c;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 2px 5px;
+    border-radius: 4px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+
+  .alertas-box {
+    background: #fff7ed;
+    border: 1px solid #fb923c;
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .alertas-titulo {
+    font-size: 13px;
+    font-weight: 700;
+    color: #c2410c;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .alerta-item {
+    font-size: 12px;
+    color: #9a3412;
+    padding: 4px 0;
+    border-bottom: 1px solid #fed7aa;
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .alerta-item:last-child { border-bottom: none; }
+  .alerta-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #ea580c;
+    flex-shrink: 0;
+    margin-top: 4px;
+  }
+
+  .obs-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 12px;
+    color: #475569;
+    margin-bottom: 12px;
+    line-height: 1.5;
+  }
+  .obs-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    margin-bottom: 6px;
+  }
+
+  .epr-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #f0fdf4;
+    border: 1px solid #86efac;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .epr-label { font-size: 13px; color: #166534; font-weight: 600; }
+  .epr-val   { font-size: 18px; font-weight: 700; color: #15803d; }
+
+  .btn-nova {
+    width: 100%;
+    background: transparent;
+    border: 1.5px solid #1D9E75;
+    color: #1D9E75;
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 4px;
+  }
+  .btn-nova:active { background: #f0fdf4; }
+
+  .rodape {
+    text-align: center;
+    font-size: 11px;
+    color: #94a3b8;
+    padding: 16px;
+    line-height: 1.6;
+  }
+
+  input[type="file"] { display: none; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-logo">C</div>
+  <div class="header-text">
+    <h1>CapibAlerta — Auditoria por IA</h1>
+    <p>Módulo de análise colorimétrica da fita MuBoo 9 em 1</p>
+  </div>
+</div>
+
+<div class="container">
+
+  <div class="card" id="card-api">
+    <div class="card-title"><div class="dot"></div> Chave de API</div>
+    <div class="api-row">
+      <input type="password" id="api-key-input" placeholder="sk-ant-..." autocomplete="off">
+      <button class="btn-save" onclick="salvarChave()">Salvar</button>
+    </div>
+    <div class="api-status" id="api-status"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><div class="dot"></div> Foto da Fita Colorimétrica</div>
+    <div class="upload-area" id="upload-area" onclick="document.getElementById('file-input').click()">
+      <div class="upload-icon">
+        <svg viewBox="0 0 24 24" stroke-width="1.5">
+          <path d="M12 16V8m0 0-3 3m3-3 3 3" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M3 16.5v1.25C3 19 4 20 5.25 20h13.5C20 20 21 19 21 17.75V16.5M3 16.5V12a9 9 0 0 1 18 0v4.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="upload-text">Tirar foto ou carregar imagem</div>
+      <div class="upload-sub">Posicione a fita ao lado da escala da embalagem</div>
+      <img id="preview-img" alt="Preview da fita">
+    </div>
+    <input type="file" id="file-input" accept="image/*" capture="environment" onchange="carregarImagem(event)">
+    <button class="btn-analyze" id="btn-analyze" onclick="analisarFita()" disabled>
+      <div class="spinner" id="spinner"></div>
+      <span id="btn-text">Analisar com IA</span>
+    </button>
+  </div>
+
+  <div class="results-area" id="results-area">
+
+    <div class="alertas-box" id="alertas-box" style="display:none">
+      <div class="alertas-titulo">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c2410c" stroke-width="2"><path d="M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+        Alertas CONAMA 357/2005
+      </div>
+      <div id="alertas-lista"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="dot"></div> Resultados da Análise</div>
+      <div class="param-grid" id="param-grid"></div>
+    </div>
+
+    <div class="card">
+      <div class="obs-label">Qualidade da Imagem</div>
+      <div class="epr-row" id="epr-row">
+        <span class="epr-label">EPR Estimado</span>
+        <span class="epr-val" id="epr-val">—</span>
+      </div>
+      <div class="obs-label">Observações da IA</div>
+      <div class="obs-box" id="obs-box">—</div>
+    </div>
+
+    <button class="btn-nova" onclick="novaAnalise()">Nova análise</button>
+  </div>
+
+  <div class="rodape">
+    CapibAlerta — PPGTA / ITEP · Recife-PE<br>
+    Mestrando: Diógenes César Pessôa Barros · Orientador: Prof. Dr. Ítalo Arruda<br>
+    Prompt estruturado conforme Apêndice A da dissertação (2025)
+  </div>
+
+</div>
+
+<script>
+const PROMPT = `Você é o módulo de auditoria colorimétrica do sistema CapibAlerta, especializado na análise quantitativa de fitas de teste de qualidade hídrica do modelo MuBoo 9 em 1, que mede os seguintes parâmetros na ordem das pastilhas da fita (da esquerda para a direita):
+
+1. pH - Escala: 6.2 / 6.8 / 7.2 / 7.6 / 7.8 / 8.4
+2. Alcalinidade Total (TA) - Escala: 0 / 40 / 80 / 120 / 180 / 240 / 360 mg/L
+3. Dureza Geral (GH) - Escala: 0 / 50 / 100 / 250 / 500 / 1000 mg/L
+4. Cloro Total (TC) - Escala: 0 / 0.5 / 1 / 3 / 5 / 10 mg/L
+5. Cloro Livre (FC) - Escala: 0 / 0.5 / 1 / 3 / 5 / 10 / 20 mg/L
+6. Cobre (Cu) - Escala: 0 / 0.2 / 0.5 / 1 / 2 / 5 mg/L
+7. Ferro (Fe) - Escala: 0 / 5 / 10 / 25 / 50 / 100 / 250 / 500 mg/L
+8. Nitrato (NO3) - Escala: 0 / 10 / 25 / 50 / 100 / 250 mg/L
+9. Nitrito (NO2) - Escala: 0 / 1 / 5 / 10 mg/L
+
+INSTRUÇÕES DE ANÁLISE:
+1. IDENTIFIQUE cada pastilha cromática na imagem, da esquerda para a direita.
+2. COMPARE a cor de cada pastilha com a escala de referência da embalagem MuBoo 9 em 1 no espaço CIELab. Em caso de cor intermediária, reporte o valor mais próximo e indique a faixa. Analise cada pastilha isoladamente, ignorando o efeito de contraste com pastilhas adjacentes.
+3. RESPONDA APENAS com um objeto JSON válido, sem texto antes ou depois, sem markdown, sem blocos de código. O JSON deve ter exatamente esta estrutura:
+{"pH":{"valor":0,"unidade":"","confianca":"alta"},"alcalinidade_total":{"valor":0,"unidade":"mg/L","confianca":"alta"},"dureza_geral":{"valor":0,"unidade":"mg/L","confianca":"alta"},"cloro_total":{"valor":0,"unidade":"mg/L","confianca":"alta"},"cloro_livre":{"valor":0,"unidade":"mg/L","confianca":"alta"},"cobre":{"valor":0,"unidade":"mg/L","confianca":"alta"},"ferro":{"valor":0,"unidade":"mg/L","confianca":"alta"},"nitrato_NO3":{"valor":0,"unidade":"mg/L","confianca":"alta"},"nitrito_NO2":{"valor":0,"unidade":"mg/L","confianca":"alta"},"observacoes":"texto","EPR_estimado":"<5%","alertas_CONAMA":[]}
+
+4. ALERTAS CONAMA 357/2005 Classe 2: se pH fora de 6.0-9.0 adicione "ALERTA: pH fora da faixa 6.0-9.0 (Classe 2)". Se NO3 acima de 10 mg/L adicione "ALERTA: Nitrato acima de 10 mg/L (limite Classe 2)". Se NO2 acima de 1 mg/L adicione "ALERTA: Nitrito acima de 1 mg/L (limite Classe 2)".
+5. Se imagem insuficiente: coloque "indeterminado" nos valores e "baixa" na confiança. NUNCA invente valores.`;
+
+let imagemBase64 = null;
+let imagemMime = 'image/jpeg';
+
+function salvarChave() {
+  const key = document.getElementById('api-key-input').value.trim();
+  const status = document.getElementById('api-status');
+  if (!key.startsWith('sk-ant-')) {
+    status.className = 'api-status err';
+    status.textContent = 'Chave inválida. Deve começar com sk-ant-...';
+    return;
+  }
+  localStorage.setItem('capibalerta_api_key', key);
+  status.className = 'api-status ok';
+  status.textContent = 'Chave salva! Você pode tirar a foto agora.';
+  document.getElementById('card-api').style.opacity = '.6';
+}
+
+function carregarImagem(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  imagemMime = file.type || 'image/jpeg';
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const result = e.target.result;
+    imagemBase64 = result.split(',')[1];
+    const prev = document.getElementById('preview-img');
+    prev.src = result;
+    prev.style.display = 'block';
+    const area = document.getElementById('upload-area');
+    area.classList.add('has-image');
+    area.querySelector('.upload-icon').style.display = 'none';
+    area.querySelector('.upload-text').style.display = 'none';
+    area.querySelector('.upload-sub').style.display = 'none';
+    document.getElementById('btn-analyze').disabled = false;
+    document.getElementById('results-area').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+
+async function analisarFita() {
+  const apiKey = localStorage.getItem('capibalerta_api_key') || document.getElementById('api-key-input').value.trim();
+  if (!apiKey) {
+    alert('Por favor, insira e salve sua chave de API primeiro.');
+    return;
+  }
+  if (!imagemBase64) {
+    alert('Por favor, selecione uma foto da fita.');
+    return;
+  }
+
+  const btn = document.getElementById('btn-analyze');
+  const spinner = document.getElementById('spinner');
+  const btnText = document.getElementById('btn-text');
+  btn.disabled = true;
+  spinner.style.display = 'block';
+  btnText.textContent = 'Analisando...';
+
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'image', source: { type: 'base64', media_type: imagemMime, data: imagemBase64 } },
+            { type: 'text', text: PROMPT }
+          ]
+        }]
+      })
+    });
+
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.error?.message || 'Erro na API');
+    }
+
+    const data = await response.json();
+    const rawText = data.content[0].text.trim();
+    const cleanText = rawText.replace(/```json|```/g, '').trim();
+    const resultado = JSON.parse(cleanText);
+    exibirResultados(resultado);
+
+  } catch (err) {
+    alert('Erro na análise: ' + err.message);
+  } finally {
+    btn.disabled = false;
+    spinner.style.display = 'none';
+    btnText.textContent = 'Analisar com IA';
+  }
+}
+
+function exibirResultados(r) {
+  const CONAMA_LIMITES = {
+    'pH': { min: 6.0, max: 9.0, unidade: '' },
+    'nitrato_NO3': { max: 10, unidade: 'mg/L' },
+    'nitrito_NO2': { max: 1, unidade: 'mg/L' }
+  };
+
+  const LABELS = {
+    pH: 'pH',
+    alcalinidade_total: 'Alcalinidade Total',
+    dureza_geral: 'Dureza Geral (GH)',
+    cloro_total: 'Cloro Total',
+    cloro_livre: 'Cloro Livre',
+    cobre: 'Cobre (Cu)',
+    ferro: 'Ferro (Fe)',
+    nitrato_NO3: 'Nitrato NO₃⁻',
+    nitrito_NO2: 'Nitrito NO₂⁻'
+  };
+
+  const grid = document.getElementById('param-grid');
+  grid.innerHTML = '';
+
+  for (const [key, label] of Object.entries(LABELS)) {
+    const p = r[key];
+    if (!p) continue;
+    const valor = p.valor;
+    const unidade = p.unidade || '';
+    const conf = (p.confianca || 'media').toLowerCase();
+
+    let isAlerta = false;
+    if (r.alertas_CONAMA && r.alertas_CONAMA.length > 0) {
+      const alertaKeys = { pH: 'pH', nitrato_NO3: 'Nitrato', nitrito_NO2: 'Nitrito' };
+      if (alertaKeys[key] && r.alertas_CONAMA.some(a => a.includes(alertaKeys[key]))) {
+        isAlerta = true;
+      }
+    }
+
+    const card = document.createElement('div');
+    card.className = 'param-card' + (isAlerta ? ' alerta' : ' ok-conama');
+    card.innerHTML = `
+      ${isAlerta ? '<span class="alert-badge">Alerta</span>' : ''}
+      <div class="param-label">${label}</div>
+      <div class="param-valor">${valor}<span class="param-unit">${unidade}</span></div>
+      <span class="param-conf conf-${conf}">${conf === 'alta' ? 'Alta confiança' : conf === 'media' ? 'Média confiança' : 'Baixa confiança'}</span>
+    `;
+    grid.appendChild(card);
+  }
+
+  const alertasBox = document.getElementById('alertas-box');
+  const alertasLista = document.getElementById('alertas-lista');
+  if (r.alertas_CONAMA && r.alertas_CONAMA.length > 0) {
+    alertasBox.style.display = 'block';
+    alertasLista.innerHTML = r.alertas_CONAMA.map(a =>
+      `<div class="alerta-item"><div class="alerta-dot"></div><span>${a}</span></div>`
+    ).join('');
+  } else {
+    alertasBox.style.display = 'none';
+  }
+
+  const eprVal = document.getElementById('epr-val');
+  const eprStr = r.EPR_estimado || '—';
+  eprVal.textContent = eprStr;
+  const eprRow = document.getElementById('epr-row');
+  if (eprStr.includes('>10')) {
+    eprRow.style.background = '#fff7ed';
+    eprRow.style.borderColor = '#fb923c';
+    eprVal.style.color = '#c2410c';
+  } else {
+    eprRow.style.background = '#f0fdf4';
+    eprRow.style.borderColor = '#86efac';
+    eprVal.style.color = '#15803d';
+  }
+
+  document.getElementById('obs-box').textContent = r.observacoes || 'Sem observações.';
+  document.getElementById('results-area').style.display = 'block';
+  document.getElementById('results-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function novaAnalise() {
+  imagemBase64 = null;
+  const prev = document.getElementById('preview-img');
+  prev.style.display = 'none';
+  prev.src = '';
+  const area = document.getElementById('upload-area');
+  area.classList.remove('has-image');
+  area.querySelector('.upload-icon').style.display = '';
+  area.querySelector('.upload-text').style.display = '';
+  area.querySelector('.upload-sub').style.display = '';
+  document.getElementById('btn-analyze').disabled = true;
+  document.getElementById('results-area').style.display = 'none';
+  document.getElementById('file-input').value = '';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+window.addEventListener('load', function() {
+  const saved = localStorage.getItem('capibalerta_api_key');
+  if (saved) {
+    document.getElementById('api-key-input').value = saved;
+    const status = document.getElementById('api-status');
+    status.className = 'api-status ok';
+    status.textContent = 'Chave carregada automaticamente.';
+    document.getElementById('card-api').style.opacity = '.7';
+  }
+});
+</script>
+</body>
+</html>
